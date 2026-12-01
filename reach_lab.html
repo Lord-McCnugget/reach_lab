@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reach Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm, exact lab instrument that is also a game
+   IDEA: a robotic reaching rig: black display, green targets, one white cursor
+   PICTURE: the live reaching workspace itself, large, first thing on the page
+   COLOUR and TYPE: white or deep green-black, signal green, path blue and orange; Space Grotesk + Inter
+   LAYOUT: workspace left, control panel right; stacks under 900px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#e8f3ec);--muted:light-dark(#5b606e,#9db3a6);--line:light-dark(#dfe3e8,#1f3529);--btn:light-dark(#f2f4f6,#10231a);--btnh:light-dark(#e6eaee,#183325);--sig:#00a862;--sigdk:light-dark(#007a47,#2bd68a);--mist:light-dark(#eafaf2,#0d2a1c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.top{padding:18px max(3vw,16px) 6px;max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px}
+h1{font:600 32px/1.05 "Space Grotesk",Inter,sans-serif;margin:0}
+.top p{margin:0;color:var(--muted);max-width:66ch}
+.rig{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,400px);gap:24px;padding:12px max(3vw,16px) 28px;max-width:1240px;margin:0 auto;align-items:start}
+.ws{width:min(100%,calc(100vh - 110px));min-width:280px;justify-self:center}
+#ws{display:block;width:100%;aspect-ratio:1;border-radius:16px;background:#0d0f14;touch-action:none}
+body.running #ws{cursor:none}
+body.running,body.running *{touch-action:none;overscroll-behavior:none}
+.panel{display:grid;gap:8px}
+.lab{font-size:13px;font-weight:500;color:var(--muted);margin:10px 0 0}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--btn);color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){background:var(--btnh)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sig);outline-offset:2px}
+button[aria-pressed=true]{background:var(--mist);border-color:var(--sig);color:var(--sigdk);font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.seg.five{grid-template-columns:repeat(5,minmax(0,1fr))}
+.seg.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.seg.five button,.seg.three button{font-size:14px;padding:8px 4px}
+.go{background:var(--sig);border-color:var(--sig);color:#fff;font-weight:600;font-size:17px}
+.go:hover:not(:disabled){background:#00915a}
+input{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+.hint,.msg{margin:0;font-size:14px;color:var(--muted)}
+.desc{margin:0;font-size:15px;min-height:3.1em}
+.strength{display:grid;grid-template-columns:minmax(0,1fr) 44px 70px 44px;align-items:center;gap:6px;font-size:15px}
+.strength output{text-align:center;font:600 19px "Space Grotesk",sans-serif}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px}
+.nav{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px;text-align:center;font-size:15px}
+h2{font:600 30px/1.1 "Space Grotesk",sans-serif;margin:6px 0 0}
+.dots{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.dots i{width:22px;height:22px;border-radius:50%;border:2px solid var(--line)}
+.dots i.on{background:var(--sig);border-color:var(--sig)}
+.big{font-size:19px;margin:6px 0}
+.fig{position:relative;height:170px;border-radius:12px;background:#0d0f14}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.legend{list-style:none;display:flex;flex-wrap:wrap;gap:4px 14px;padding:0;margin:6px 0 0;font-size:13px;color:var(--muted)}
+.legend b{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.legend b.ring{background:none!important;border:2px solid var(--sig)}
+.note{max-width:1240px;margin:0 auto 8px;padding:12px 16px;border-radius:12px;background:var(--mist);font-size:15px}
+@media(max-width:900px){.rig{grid-template-columns:minmax(0,1fr)}.ws{width:min(100%,560px)}}
+@media(max-width:440px){.seg.five{grid-template-columns:repeat(3,minmax(0,1fr))}h1{font-size:28px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Reach Lab</h1>
+  <p>A reaching game about motor adaptation: curl fields, rotations, mirror reversal, and a hidden error clamp.</p>
+</header>
+
+<main class="rig">
+  <div class="ws"><canvas id="ws" aria-label="Reaching workspace"></canvas></div>
+
+  <aside class="panel" aria-live="polite">
+    <section id="pSetup" class="panel">
+      <label class="lab" for="name">Participant name</label>
+      <input id="name" value="P1" maxlength="16" autocomplete="off">
+
+      <p class="lab">1. Input</p>
+      <div class="seg three">
+        <button data-input="mouse">Mouse / trackpad</button>
+        <button data-input="joystick">Joystick</button>
+        <button data-input="touch">Touch</button>
+      </div>
+      <p class="hint" id="inputHint"></p>
+      <div class="strength" id="gainRow">
+        <span id="gainLabel">Mouse speed</span>
+        <button id="gainMinus" aria-label="Slower">−</button>
+        <output id="gainVal"></output>
+        <button id="gainPlus" aria-label="Faster">+</button>
+      </div>
+
+      <p class="lab">2. Condition</p>
+      <div class="seg five">
+        <button data-mode="normal">Normal</button>
+        <button data-mode="curl">Curl</button>
+        <button data-mode="rotate">Rotate</button>
+        <button data-mode="mirror">Mirror</button>
+        <button data-mode="hidden">Hidden</button>
+      </div>
+      <p class="desc" id="modeDesc"></p>
+      <div class="strength" id="strRow">
+        <span id="strLabel"></span>
+        <button id="strMinus" aria-label="Less">−</button>
+        <output id="strVal"></output>
+        <button id="strPlus" aria-label="More">+</button>
+      </div>
+      <p class="hint" id="strNone">No strength setting for this condition.</p>
+
+      <button class="go" id="startBtn">Start block · 8 reaches</button>
+      <button id="toReview" disabled>Review data</button>
+      <p class="msg" id="setupMsg"></p>
+    </section>
+
+    <section id="pRun" class="panel" hidden>
+      <h2 id="runTitle">Reach 1 of 8</h2>
+      <div class="dots" id="dots"></div>
+      <p class="big" id="runMsg">Press the button to start the next reach.</p>
+      <p class="hint" id="runHow"></p>
+      <button id="stopBtn">Stop block</button>
+      <p class="hint">Esc also stops the block. If the pointer is locked, the first Esc unlocks it.</p>
+    </section>
+
+    <section id="pReview" class="panel" hidden>
+      <h2 id="revTitle"></h2>
+      <p class="hint" id="revSub"></p>
+      <p class="lab">Show</p>
+      <div class="seg three">
+        <button data-view="saw">What you saw</button>
+        <button data-view="did">What you did</button>
+        <button data-view="both">Both</button>
+      </div>
+      <button data-view="ghost" id="ghostBtn">What the curl field would have shown</button>
+      <div class="nav">
+        <button id="prevBtn">‹ Previous</button>
+        <span id="navText"></span>
+        <button id="nextBtn">Next ›</button>
+      </div>
+      <div class="row">
+        <button class="go" id="againBtn">Run this again</button>
+        <button id="setupBtn">Back to setup</button>
+      </div>
+      <div class="row">
+        <button id="pngBtn">Save learning curve</button>
+        <button id="pathsBtn">Paths CSV</button>
+        <button id="sumBtn">Summary CSV</button>
+      </div>
+      <p class="msg" id="revMsg"></p>
+    </section>
+
+    <section id="chartBox">
+      <p class="lab">Learning curve: biggest sideways miss on each reach (cm)</p>
+      <div class="fig"><canvas id="chart" aria-label="Learning curve"></canvas></div>
+      <ul class="legend">
+        <li><b style="background:#b9bac4"></b>Normal</li>
+        <li><b style="background:#ff9640"></b>Curl</li>
+        <li><b style="background:#4f9bff"></b>Rotate</li>
+        <li><b style="background:#c98bff"></b>Mirror</li>
+        <li><b class="ring"></b>Hidden (hand)</li>
+      </ul>
+    </section>
+  </aside>
+</main>
+
+<script>
+{
+const N = 8, DIST = 10, TR = 1, SR = 1, HALF = 13;
+const JOY_SPEED = 20, DEAD = 0.25, VTAU = 0.04, HOLD = 0.15, SETTLE = 4, TIMEOUT = 4, SLOW = 0.9;
+const MODES = ["normal", "curl", "rotate", "mirror", "hidden"];
+const NAMES = {normal: "Normal", curl: "Curl", rotate: "Rotate", mirror: "Mirror", hidden: "Hidden"};
+const INFO = {
+  normal: "The cursor follows you exactly. Use it for baseline and washout.",
+  curl: "Moving fast pushes the cursor sideways, like a velocity-dependent force field. Stopping makes the push go away.",
+  rotate: "The cursor is rotated by a fixed angle from where you really point.",
+  mirror: "Left and right are swapped. Very hard at first!",
+  hidden: "Shows a perfect straight reach but records what the hand really did. Run it right after Curl to reveal what was learned."
+};
+const C = {saw: "#4f9bff", did: "#ff9640", ghost: "#b4b4c4", tgt: "#00a862", start: "#7a7f8f", faint: "#2a2e38",
+  mode: {normal: "#b9bac4", curl: "#ff9640", rotate: "#4f9bff", mirror: "#c98bff", hidden: "#00a862"}};
+const $ = id => document.getElementById(id);
+
+const S = {state: "setup", input: "mouse", mode: "normal", curl: 0.06, rot: 30, gain: 1,
+  blocks: [], log: [], rev: -1, view: "saw", block: null, reach: null, phase: "ready",
+  fb: "", fbWarn: false, mdx: 0, mdy: 0, keys: new Set(), padPrev: [], padName: "",
+  stamp: (d => d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0") + "-" + String(d.getHours()).padStart(2, "0") + String(d.getMinutes()).padStart(2, "0"))(new Date())};
+
+/* ---------- the science ---------- */
+const tpos = a => [DIST * Math.cos(a * Math.PI / 180), DIST * Math.sin(a * Math.PI / 180)];
+function perturb(mode, h, v, t, k, rot) {
+  if (mode === "curl") return [h[0] + k * v[1], h[1] - k * v[0]];
+  if (mode === "rotate") { const a = rot * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [h[0] * c - h[1] * s, h[0] * s + h[1] * c]; }
+  if (mode === "mirror") return [-h[0], h[1]];
+  if (mode === "hidden") { const r = Math.hypot(h[0], h[1]), tr = Math.hypot(t[0], t[1]); return [r * t[0] / tr, r * t[1] / tr]; }
+  return [h[0], h[1]];
+}
+function sideErr(path, t) {
+  const L = Math.hypot(t[0], t[1]), ux = t[0] / L, uy = t[1] / L; let best = 0;
+  for (const p of path) { const d = -uy * p[0] + ux * p[1]; if (Math.abs(d) > Math.abs(best)) best = d; }
+  return best;
+}
+const clampWs = p => [Math.max(-HALF, Math.min(HALF, p[0])), Math.max(-HALF, Math.min(HALF, p[1]))];
+const cleanName = () => ($("name").value.replace(/[^A-Za-z0-9_-]/g, "") || "P1");
+
+/* ---------- workspace canvas ---------- */
+const ws = $("ws"), wx = ws.getContext("2d");
+let W = 600, SC = W / (2 * HALF);
+function sizeWs() {
+  const w = ws.clientWidth || 600, dpr = window.devicePixelRatio || 1;
+  W = w; SC = W / (2 * HALF);
+  ws.width = Math.round(w * dpr); ws.height = Math.round(w * dpr);
+  wx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+const roWs = new ResizeObserver(sizeWs); roWs.observe(ws);
+const px = p => [W / 2 + p[0] * SC, W / 2 - p[1] * SC];
+
+function circle(p, r, color, fill, lw) {
+  const q = px(p); wx.beginPath(); wx.arc(q[0], q[1], r, 0, 2 * Math.PI);
+  if (fill) { wx.fillStyle = color; wx.fill(); } else { wx.strokeStyle = color; wx.lineWidth = lw || 2; wx.stroke(); }
+}
+function path(pts, color) {
+  if (pts.length < 2) return;
+  wx.beginPath(); pts.forEach((p, i) => { const q = px(p); i ? wx.lineTo(q[0], q[1]) : wx.moveTo(q[0], q[1]); });
+  wx.strokeStyle = color; wx.lineWidth = 3; wx.lineJoin = "round"; wx.lineCap = "round"; wx.stroke();
+}
+function label(s, x, y, size, color, align) {
+  wx.font = (size >= 20 ? "600 " : "") + size + "px Inter, system-ui, sans-serif";
+  wx.fillStyle = color; wx.textAlign = align || "center"; wx.fillText(s, x, y);
+}
+function base(faint) {
+  wx.clearRect(0, 0, W, W);
+  wx.fillStyle = "#0d0f14"; wx.fillRect(0, 0, W, W);
+  if (faint) for (let i = 0; i < N; i++) circle(tpos(i * 360 / N), TR * SC, C.faint, false, 2);
+  circle([0, 0], SR * SC, C.start, false, 2);
+}
+
+function drawWs() {
+  if (S.state === "setup") {
+    base(true);
+    label("Pick an input and a condition, then press Start.", W / 2, W - 52, 15, "#9aa0ae");
+    label("Each block is 8 reaches, one to each target.", W / 2, W - 30, 15, "#9aa0ae");
+  } else if (S.state === "running") {
+    base(false);
+    const r = S.reach;
+    if (S.phase === "reaching" && r) {
+      circle(r.target, TR * SC, C.tgt, true);
+      const shown = r.samples.length ? r.samples[r.samples.length - 1][2] : [0, 0];
+      wx.save(); wx.beginPath(); wx.rect(0, 0, W, W); wx.clip();
+      circle(shown, 8, "#ffffff", true); wx.restore();
+    } else {
+      if (S.fb) label(S.fb, W / 2, 46, 22, S.fbWarn ? "#f5be50" : "#2bd68a");
+      label("Press the button to start reach " + (S.block.trials.length + 1), W / 2, W / 2 + 64, 19, "#eceef3");
+    }
+  } else drawReview();
+}
+
+function drawReview() {
+  const b = S.blocks[S.rev], v = S.view;
+  base(true);
+  b.trials.forEach(t => circle(t.target, TR * SC, "#3c7a57", false, 2));
+  b.trials.forEach(t => {
+    const s = t.samples;
+    if (v === "ghost") path(s.filter(p => p[3]).map(p => p[3]), C.ghost);
+    if (v !== "saw") path(s.map(p => p[1]), C.did);
+    if (v === "saw" || v === "both") path(s.map(p => p[2]), C.saw);
+  });
+  const items = [];
+  if (v === "saw" || v === "both") items.push([C.saw, "what you saw (cursor)"]);
+  if (v !== "saw") items.push([C.did, "what you did (hand)"]);
+  if (v === "ghost") items.push([C.ghost, "what the curl field would have shown"]);
+  items.forEach((it, i) => {
+    const y = W - 22 - 22 * (items.length - 1 - i);
+    wx.strokeStyle = it[0]; wx.lineWidth = 4; wx.beginPath(); wx.moveTo(18, y - 5); wx.lineTo(44, y - 5); wx.stroke();
+    label(it[1], 52, y, 14, "#eceef3", "left");
+  });
+}
+
+/* ---------- learning curve ---------- */
+const ch = $("chart"), cx = ch.getContext("2d");
+/* Draws the learning curve. big = the full-size picture for saving, with title, axes and block labels. */
+function drawCurve(g, w, h, big) {
+  const fs = big ? 18 : 12, font = n => n + "px Inter, system-ui, sans-serif";
+  g.clearRect(0, 0, w, h);
+  if (big) { g.fillStyle = "#0d0f14"; g.fillRect(0, 0, w, h); }
+  g.font = font(fs); g.fillStyle = "#9aa0ae"; g.textAlign = "center";
+  const e = big ? S.log : S.log.slice(-96);
+  if (!e.length) { g.fillText("Every reach will show up here as a dot.", w / 2, h / 2 + 4); return; }
+  const x0 = big ? 90 : 34, y0 = big ? 110 : 12, pw = w - x0 - (big ? 40 : 10), ph = h - y0 - (big ? 110 : 12), mid = y0 + ph / 2;
+  const vals = e.map(d => d.mode === "hidden" ? d.did : d.seen);
+  const ym = Math.max(3, Math.max(...vals.map(Math.abs)) * 1.15);
+  const step = pw / e.length, xOf = i => x0 + step * (i + 0.5), yOf = v => mid - v / ym * (ph / 2);
+  if (big) {
+    g.textAlign = "left"; g.fillStyle = "#eceef3"; g.font = "600 " + font(30);
+    const who = [...new Set(S.blocks.map(b => b.who))].join(", ") || cleanName();
+    g.fillText("Learning curve: " + who, x0, 48);
+    g.font = font(fs); g.fillStyle = "#9aa0ae";
+    g.fillText("Biggest sideways miss on each reach. Hidden reaches (rings) show the hand, since the screen showed no error.", x0, 76);
+  }
+  g.strokeStyle = "#2a2e38"; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(x0, mid); g.lineTo(x0 + pw, mid); g.stroke();
+  if (big) { [ym, -ym].forEach(v => { g.strokeStyle = "#1a1d24"; g.beginPath(); g.moveTo(x0, yOf(v)); g.lineTo(x0 + pw, yOf(v)); g.stroke(); }); }
+  g.fillStyle = "#9aa0ae"; g.textAlign = "right";
+  g.fillText("0", x0 - 10, mid + fs / 3);
+  g.fillText("+" + Math.round(ym), x0 - 8, yOf(ym) + fs / 3); g.fillText("−" + Math.round(ym), x0 - 8, yOf(-ym) + fs / 3);
+  // block boundaries, and in the big picture each block's condition
+  e.forEach((d, i) => {
+    if (i && d.block !== e[i - 1].block) { g.strokeStyle = big ? "#2a2e38" : "#20242c"; g.beginPath(); g.moveTo(x0 + step * i, y0); g.lineTo(x0 + step * i, y0 + ph); g.stroke(); }
+    if (big && (i === 0 || d.block !== e[i - 1].block)) {
+      let n = 0; while (i + n < e.length && e[i + n].block === d.block) n++;
+      g.textAlign = "center"; g.fillStyle = C.mode[d.mode]; g.font = "500 " + font(fs - 2);
+      g.fillText(NAMES[d.mode], x0 + step * (i + n / 2), y0 - 12);
+      g.font = font(fs); g.fillStyle = "#9aa0ae";
+    }
+  });
+  const r = big ? 7 : 4;
+  e.forEach((d, i) => {
+    g.beginPath(); g.arc(xOf(i), yOf(vals[i]), d.mode === "hidden" ? r + 1 : r, 0, 2 * Math.PI);
+    if (d.mode === "hidden") { g.strokeStyle = C.mode.hidden; g.lineWidth = big ? 3 : 2; g.stroke(); } else { g.fillStyle = C.mode[d.mode]; g.fill(); }
+  });
+  if (big) {
+    g.fillStyle = "#9aa0ae"; g.textAlign = "center";
+    g.fillText("Reach number", x0 + pw / 2, y0 + ph + 70);
+    [1, e.length].concat(e.map((d, i) => i && d.block !== e[i - 1].block ? i + 1 : 0).filter(Boolean))
+      .forEach(k => g.fillText(String(k), xOf(k - 1), y0 + ph + 30));
+    g.save(); g.translate(28, mid); g.rotate(-Math.PI / 2); g.fillText("Sideways miss (cm)", 0, 0); g.restore();
+  }
+}
+function drawChart() {
+  const w = ch.clientWidth, h = ch.clientHeight, dpr = window.devicePixelRatio || 1;
+  if (!w || !h) return;
+  ch.width = Math.round(w * dpr); ch.height = Math.round(h * dpr); cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawCurve(cx, w, h, false);
+}
+const roChart = new ResizeObserver(drawChart); roChart.observe(ch);
+
+/* ---------- inputs ---------- */
+document.addEventListener("mousemove", ev => { if (S.state === "running" && S.block && S.block.input === "mouse") { S.mdx += ev.movementX || 0; S.mdy += ev.movementY || 0; } });
+/* Touch: any touch starts the next reach, dragging steers like a trackpad. */
+let touchId = null, lastX = 0, lastY = 0;
+document.addEventListener("pointerdown", ev => {
+  if (ev.pointerType !== "touch" || S.state !== "running" || !S.block || S.block.input !== "touch") return;
+  if (ev.target.closest && ev.target.closest("#stopBtn")) return;
+  if (ev.cancelable) ev.preventDefault();
+  touchId = ev.pointerId; lastX = ev.clientX; lastY = ev.clientY; go();
+}, {passive: false});
+document.addEventListener("pointermove", ev => {
+  if (ev.pointerId !== touchId || S.state !== "running") return;
+  S.mdx += ev.clientX - lastX; S.mdy += ev.clientY - lastY; lastX = ev.clientX; lastY = ev.clientY;
+});
+["pointerup", "pointercancel"].forEach(t => document.addEventListener(t, ev => { if (ev.pointerId === touchId) touchId = null; }));
+document.addEventListener("mousedown", ev => {
+  if (S.state === "running" && S.block && S.block.input !== "touch" && ev.button === 0 && !(ev.target.closest && ev.target.closest("#stopBtn"))) { ev.preventDefault(); go(); }
+});
+document.addEventListener("keydown", ev => {
+  if (ev.key.startsWith("Arrow")) { S.keys.add(ev.key); if (S.state === "running") ev.preventDefault(); }
+  if (S.state !== "running") return;
+  if (ev.key === " " || ev.key === "Enter") { ev.preventDefault(); go(); }
+  else if (ev.key === "Escape") stopBlock(true);
+});
+document.addEventListener("keyup", ev => S.keys.delete(ev.key));
+window.addEventListener("blur", () => S.keys.clear());
+window.addEventListener("gamepadconnected", () => render());
+window.addEventListener("gamepaddisconnected", () => render());
+
+function readPad() {
+  let x = 0, y = 0, press = false, pads = [];
+  try { pads = navigator.getGamepads ? Array.from(navigator.getGamepads()) : []; } catch (err) { pads = []; }
+  S.padName = "";
+  pads.forEach((p, i) => {
+    if (!p) return;
+    if (!S.padName) S.padName = p.id;
+    if (p.axes.length >= 2) { if (Math.abs(p.axes[0]) > DEAD) x += p.axes[0]; if (Math.abs(p.axes[1]) > DEAD) y -= p.axes[1]; }
+    const prev = S.padPrev[i] || [];
+    p.buttons.forEach((bt, j) => {
+      if (j >= 12 && j <= 15) { if (bt.pressed) { if (j === 12) y += 1; if (j === 13) y -= 1; if (j === 14) x -= 1; if (j === 15) x += 1; } }
+      else if (bt.pressed && !prev[j]) press = true;
+    });
+    S.padPrev[i] = p.buttons.map(bt => bt.pressed);
+  });
+  return {x, y, press};
+}
+function stickDir(pad) {
+  let x = pad.x, y = pad.y;
+  if (S.keys.has("ArrowLeft")) x -= 1; if (S.keys.has("ArrowRight")) x += 1;
+  if (S.keys.has("ArrowUp")) y += 1; if (S.keys.has("ArrowDown")) y -= 1;
+  x = Math.max(-1, Math.min(1, x)); y = Math.max(-1, Math.min(1, y));
+  const n = Math.hypot(x, y); return n > 1 ? [x / n, y / n] : [x, y];
+}
+
+/* ---------- running a block ---------- */
+function startBlock() {
+  const angles = Array.from({length: N}, (_, i) => i * 360 / N);
+  for (let i = angles.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [angles[i], angles[j]] = [angles[j], angles[i]]; }
+  S.block = {number: S.blocks.length + 1, who: cleanName(), mode: S.mode, input: S.input, curl: S.curl, rot: S.rot, angles, trials: [], aborted: false};
+  S.reach = null; S.phase = "ready"; S.fb = ""; S.state = "running";
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  if (S.input === "touch" && ws.scrollIntoView) { try { ws.scrollIntoView({block: "center", behavior: "smooth"}); } catch (err) {} }
+  if (S.input === "mouse") { try { const p = ws.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (err) {} }
+  render();
+}
+function go() {
+  if (S.state !== "running" || S.phase !== "ready") return;
+  const a = S.block.angles[S.block.trials.length];
+  S.reach = {angle: a, target: tpos(a), samples: [], t: 0, hand: [0, 0], vel: [0, 0], leave: null, arrive: null, hold: 0};
+  S.mdx = 0; S.mdy = 0; S.phase = "reaching"; S.fb = ""; render();
+}
+function updateReach(dt, pad) {
+  const r = S.reach, b = S.block; let hand;
+  if (b.input !== "joystick") { hand = clampWs([r.hand[0] + S.mdx * S.gain / SC, r.hand[1] - S.mdy * S.gain / SC]); S.mdx = 0; S.mdy = 0; }
+  else { const d = stickDir(pad); hand = clampWs([r.hand[0] + JOY_SPEED * d[0] * dt, r.hand[1] + JOY_SPEED * d[1] * dt]); }
+  const a = Math.min(1, dt / VTAU);
+  const vel = [r.vel[0] + a * ((hand[0] - r.hand[0]) / dt - r.vel[0]), r.vel[1] + a * ((hand[1] - r.hand[1]) / dt - r.vel[1])];
+  r.hand = hand; r.vel = vel;
+  const shown = perturb(b.mode, hand, vel, r.target, b.curl, b.rot);
+  const ghost = b.mode === "hidden" ? perturb("curl", hand, vel, r.target, b.curl, b.rot) : null;
+  r.t += dt; r.samples.push([r.t, hand, shown, ghost]);
+  if (r.leave === null && Math.hypot(hand[0], hand[1]) > SR * 1.5) r.leave = r.t;
+  const inT = Math.hypot(shown[0] - r.target[0], shown[1] - r.target[1]) < TR;
+  if (inT && r.arrive === null) r.arrive = r.t;
+  r.hold = inT && Math.hypot(vel[0], vel[1]) < SETTLE ? r.hold + dt : 0;
+  if (r.hold >= HOLD) finishReach(false); else if (r.t >= TIMEOUT) finishReach(true);
+}
+function finishReach(timedOut) {
+  const r = S.reach, b = S.block;
+  const mt = r.leave !== null && r.arrive !== null ? Math.max(0, r.arrive - r.leave) : null;
+  const t = {trial: b.trials.length + 1, angle: r.angle, target: r.target, samples: r.samples,
+    seen: sideErr(r.samples.map(s => s[2]), r.target), did: sideErr(r.samples.map(s => s[1]), r.target), mt, timedOut};
+  b.trials.push(t);
+  S.log.push({block: b.number, mode: b.mode, seen: t.seen, did: t.did});
+  if (timedOut) { S.fb = "Time's up. Try to reach a bit faster."; S.fbWarn = true; }
+  else if (mt !== null && mt > SLOW) { S.fb = "Got it! Try a little faster next time."; S.fbWarn = true; }
+  else { S.fb = "Nice!"; S.fbWarn = false; }
+  S.reach = null;
+  if (b.trials.length >= N) stopBlock(false); else { S.phase = "ready"; render(); }
+}
+function stopBlock(aborted) {
+  try { if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); } catch (err) {}
+  const b = S.block; S.block = null; S.reach = null; S.phase = "ready";
+  if (!b) return;
+  if (!b.trials.length) { S.state = "setup"; $("setupMsg").textContent = "Block stopped before any reaches, so nothing was recorded."; render(); return; }
+  b.aborted = aborted; S.blocks.push(b); S.rev = S.blocks.length - 1; S.view = "saw"; S.state = "review";
+  $("revMsg").textContent = ""; render();
+}
+
+/* ---------- saving ---------- */
+let dl = null;
+(async () => { try { if (window.claude && window.claude.use) dl = await window.claude.use("downloads"); } catch (err) { dl = null; } })();
+async function saveFile(filename, data) {
+  const msg = $("revMsg");
+  if (dl) {
+    try { await dl.save({filename, data}); msg.textContent = "Saved " + filename; }
+    catch (err) { msg.textContent = err && err.code === "declined" ? "Save cancelled." : "This view can't save files. Try opening the page in its own browser tab."; }
+    return;
+  }
+  try {
+    const blob = data instanceof Blob ? data : new Blob([data], {type: "text/csv"});
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    msg.textContent = "Downloaded " + filename;
+  } catch (err) { msg.textContent = "Could not save the file here."; }
+}
+const f4 = v => v === null || v === undefined ? "" : v.toFixed(4);
+const strengthCols = b => [b.mode === "curl" || b.mode === "hidden" ? b.curl : "", b.mode === "rotate" ? b.rot : ""];
+function pathsCsv() {
+  const rows = [["participant", "block", "trial", "mode", "input", "curl_strength", "rotation_deg", "target_deg", "time_s", "hand_x_cm", "hand_y_cm", "shown_x_cm", "shown_y_cm", "ghost_x_cm", "ghost_y_cm"].join(",")];
+  S.blocks.forEach(b => b.trials.forEach(t => t.samples.forEach(s => rows.push([b.who, b.number, t.trial, b.mode, b.input, ...strengthCols(b), t.angle,
+    f4(s[0]), f4(s[1][0]), f4(s[1][1]), f4(s[2][0]), f4(s[2][1]), f4(s[3] ? s[3][0] : null), f4(s[3] ? s[3][1] : null)].join(",")))));
+  return rows.join("\n") + "\n";
+}
+function summaryCsv() {
+  const rows = [["participant", "block", "trial", "mode", "input", "curl_strength", "rotation_deg", "target_deg", "sideways_miss_seen_cm", "sideways_miss_hand_cm", "movement_time_s", "timed_out", "stopped_early"].join(",")];
+  S.blocks.forEach(b => b.trials.forEach(t => rows.push([b.who, b.number, t.trial, b.mode, b.input, ...strengthCols(b), t.angle,
+    f4(t.seen), f4(t.did), f4(t.mt), t.timedOut ? 1 : 0, b.aborted ? 1 : 0].join(","))));
+  return rows.join("\n") + "\n";
+}
+const fileBase = () => (S.blocks[S.rev] ? S.blocks[S.rev].who : cleanName()) + "_" + S.stamp;
+
+/* ---------- panel ---------- */
+function setPressed(sel, attr, val) { document.querySelectorAll(sel).forEach(b => b.setAttribute("aria-pressed", String(b.dataset[attr] === val))); }
+function render() {
+  document.body.classList.toggle("running", S.state === "running");
+  $("pSetup").hidden = S.state !== "setup"; $("pRun").hidden = S.state !== "running"; $("pReview").hidden = S.state !== "review";
+  $("chartBox").hidden = S.state === "running";
+  if (S.state === "setup") {
+    setPressed("[data-input]", "input", S.input); setPressed("[data-mode]", "mode", S.mode);
+    $("inputHint").textContent = S.input === "mouse"
+      ? "Smooth control. The pointer is hidden and locked to the game during a block."
+      : S.input === "touch" ? "Drag your finger anywhere on the screen to steer, like a trackpad. Touching the screen starts each reach."
+      : (S.padName ? "Found: " + S.padName : "No joystick seen yet. Plug it in and press any of its buttons. The arrow keys also work as a joystick.");
+    $("gainRow").hidden = S.input === "joystick"; $("gainLabel").textContent = S.input === "touch" ? "Drag speed" : "Mouse speed"; $("gainVal").textContent = S.gain.toFixed(1) + "×";
+    $("modeDesc").textContent = INFO[S.mode];
+    const has = S.mode !== "normal" && S.mode !== "mirror";
+    $("strRow").hidden = !has; $("strNone").hidden = has;
+    $("strLabel").textContent = S.mode === "rotate" ? "Rotation angle" : S.mode === "curl" ? "Curl strength" : "Curl strength (for the reveal)";
+    $("strVal").textContent = S.mode === "rotate" ? S.rot + "°" : String(Math.round(S.curl * 100));
+    $("toReview").disabled = !S.blocks.length;
+  } else if (S.state === "running") {
+    const done = S.block.trials.length;
+    $("runTitle").textContent = "Reach " + Math.min(done + 1, N) + " of " + N;
+    $("dots").innerHTML = Array.from({length: N}, (_, i) => i < done ? '<i class="on"></i>' : "<i></i>").join("");
+    $("runMsg").textContent = S.phase === "ready" ? "Press the button to start the next reach." : "Move to the green target and stop on it.";
+    $("runHow").textContent = S.block.input === "mouse" ? "Button = click or space bar."
+      : S.block.input === "touch" ? "Touch the screen to start each reach, then drag to steer. You can lift and touch again mid-reach to keep going."
+      : "Button = any joystick button or the space bar. Arrow keys also steer.";
+  } else {
+    const b = S.blocks[S.rev], hid = b.mode === "hidden";
+    if (S.view === "ghost" && !hid) S.view = "saw";
+    $("revTitle").textContent = "Block " + b.number + ": " + NAMES[b.mode];
+    const st = b.mode === "rotate" ? "rotation " + b.rot + "°" : (b.mode === "curl" || hid) ? "curl strength " + Math.round(b.curl * 100) : "";
+    $("revSub").textContent = [b.who, ({mouse: "Mouse", joystick: "Joystick", touch: "Touch"})[b.input], st, b.aborted ? "stopped early" : ""].filter(Boolean).join("  ·  ");
+    setPressed("[data-view]", "view", S.view);
+    $("ghostBtn").hidden = !hid;
+    $("navText").textContent = (S.rev + 1) + " of " + S.blocks.length;
+    $("prevBtn").disabled = S.rev <= 0; $("nextBtn").disabled = S.rev >= S.blocks.length - 1;
+  }
+  drawChart();
+}
+
+/* ---------- buttons ---------- */
+document.querySelectorAll("[data-input]").forEach(b => b.addEventListener("click", () => { S.input = b.dataset.input; render(); }));
+document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => { S.mode = b.dataset.mode; render(); }));
+document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => { S.view = b.dataset.view; render(); }));
+function bump(d) {
+  if (S.mode === "rotate") S.rot = Math.max(-90, Math.min(90, S.rot + 15 * d));
+  else S.curl = Math.max(0.01, Math.min(0.2, Math.round((S.curl + 0.01 * d) * 100) / 100));
+  render();
+}
+$("strMinus").addEventListener("click", () => bump(-1)); $("strPlus").addEventListener("click", () => bump(1));
+$("gainMinus").addEventListener("click", () => { S.gain = Math.max(0.3, Math.round((S.gain - 0.1) * 10) / 10); render(); });
+$("gainPlus").addEventListener("click", () => { S.gain = Math.min(4, Math.round((S.gain + 0.1) * 10) / 10); render(); });
+$("startBtn").addEventListener("click", startBlock);
+$("toReview").addEventListener("click", () => { if (S.blocks.length) { S.rev = S.blocks.length - 1; S.view = "saw"; S.state = "review"; $("revMsg").textContent = ""; render(); } });
+$("stopBtn").addEventListener("click", () => stopBlock(true));
+$("prevBtn").addEventListener("click", () => { S.rev = Math.max(0, S.rev - 1); S.view = "saw"; render(); });
+$("nextBtn").addEventListener("click", () => { S.rev = Math.min(S.blocks.length - 1, S.rev + 1); S.view = "saw"; render(); });
+$("againBtn").addEventListener("click", () => { const b = S.blocks[S.rev]; S.mode = b.mode; S.input = b.input; S.curl = b.curl; S.rot = b.rot; startBlock(); });
+$("setupBtn").addEventListener("click", () => { S.state = "setup"; $("setupMsg").textContent = ""; render(); });
+$("pngBtn").addEventListener("click", () => {
+  const pic = document.createElement("canvas"); pic.width = 1600; pic.height = 700;
+  drawCurve(pic.getContext("2d"), pic.width, pic.height, true);
+  pic.toBlob(blob => { if (blob) saveFile(fileBase() + "_learning_curve.png", blob); }, "image/png");
+});
+$("pathsBtn").addEventListener("click", () => saveFile(fileBase() + "_paths.csv", pathsCsv()));
+$("sumBtn").addEventListener("click", () => saveFile(fileBase() + "_summary.csv", summaryCsv()));
+
+if (window.matchMedia && matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches) S.input = "touch";
+
+/* ---------- main loop ---------- */
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(Math.max((now - last) / 1000, 0.001), 0.05); last = now;
+  const pad = readPad();
+  if (pad.press && S.state === "running") go();
+  if (S.state === "running" && S.phase === "reaching" && S.reach) updateReach(dt, pad); else { S.mdx = 0; S.mdy = 0; }
+  drawWs();
+  requestAnimationFrame(loop);
+}
+sizeWs(); render(); requestAnimationFrame(loop);
+window.__reachLab = {S, go, startBlock, updateReach, stopBlock, render, drawWs, pathsCsv, summaryCsv, perturb, sideErr};
+}
+</script>
+</body>
+</html>
